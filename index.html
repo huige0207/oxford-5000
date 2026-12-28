@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#1f4f4a" />
+  <title>牛津 5000 场景词表</title>
+  <style>
+    :root {
+      --paper: #f4efe4;
+      --ink: #1c1915;
+      --muted: #6b6258;
+      --line: #d8cfc0;
+      --card: #fffaf2;
+      --accent: #1f4f4a;
+      --accent-soft: #dce8e4;
+      --chip: #efe6d6;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 18px 14px 40px;
+    }
+    h1 {
+      font-family: "Palatino Linotype", "Songti SC", "STSong", serif;
+      font-size: 28px;
+      line-height: 1.2;
+      margin: 0 0 8px;
+    }
+    .lead {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+      margin: 0 0 16px;
+    }
+    .search {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: var(--paper);
+      padding: 8px 0 10px;
+    }
+    input[type="search"] {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 16px;
+      outline: none;
+    }
+    .group-label {
+      margin: 14px 0 8px;
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chip {
+      border: 1px solid var(--line);
+      background: var(--chip);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 7px 11px;
+      font-size: 13px;
+    }
+    .chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #f7f3ea;
+    }
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 16px 0 10px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .word {
+      font-family: "Palatino Linotype", "Songti SC", serif;
+      font-size: 24px;
+      margin: 0;
+    }
+    .ipa {
+      color: var(--accent);
+      font-size: 14px;
+      margin-top: 2px;
+    }
+    .meaning, .example {
+      margin: 8px 0 0;
+      line-height: 1.55;
+      font-size: 15px;
+    }
+    .example { color: var(--muted); }
+    .scene-tag {
+      display: inline-block;
+      margin-top: 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 12px;
+    }
+    .empty {
+      color: var(--muted);
+      padding: 24px 0;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>牛津 5000</h1>
+    <p class="lead">按场景查词。每个词有美式音标、简单英文解释和短例句。抽象概念已拆成更细的类别。</p>
+    <div class="search">
+      <input id="q" type="search" placeholder="搜索单词、解释或例句，例如 sleep" />
+    </div>
+    <div id="groups"></div>
+    <div class="meta">
+      <span id="sceneTitle">吃</span>
+      <span id="count"></span>
+    </div>
+    <div id="list"></div>
+  </div>
+  <script>
+    const state = { scene: "吃", query: "" };
+    let DATA = null;
+
+    function matches(row, q) {
+      if (!q) return true;
+      return row[0].toLowerCase().includes(q)
+        || row[2].toLowerCase().includes(q)
+        || row[3].toLowerCase().includes(q);
+    }
+
+    function renderGroups() {
+      const root = document.getElementById("groups");
+      root.innerHTML = "";
+      Object.entries(DATA.groups).forEach(([label, scenes]) => {
+        const title = document.createElement("div");
+        title.className = "group-label";
+        title.textContent = label;
+        root.appendChild(title);
+        const chips = document.createElement("div");
+        chips.className = "chips";
+        scenes.forEach((scene) => {
+          const btn = document.createElement("button");
+          btn.className = "chip" + (state.scene === scene ? " active" : "");
+          btn.textContent = scene + " " + (DATA.counts[scene] || 0);
+          btn.onclick = () => {
+            state.scene = scene;
+            render();
+          };
+          chips.appendChild(btn);
+        });
+        root.appendChild(chips);
+      });
+    }
+
+    function currentRows() {
+      const q = state.query.trim().toLowerCase();
+      if (q) {
+        const hits = [];
+        DATA.order.forEach((scene) => {
+          (DATA.scenes[scene] || []).forEach((row) => {
+            if (matches(row, q)) hits.push({ scene, row });
+          });
+        });
+        return hits;
+      }
+      return (DATA.scenes[state.scene] || []).map((row) => ({ scene: state.scene, row }));
+    }
+
+    function renderList() {
+      const rows = currentRows();
+      const q = state.query.trim();
+      document.getElementById("sceneTitle").textContent = q ? "搜索结果" : state.scene;
+      document.getElementById("count").textContent = rows.length + " 词";
+      const list = document.getElementById("list");
+      if (!rows.length) {
+        list.innerHTML = '<div class="empty">没有找到相关单词</div>';
+        return;
+      }
+      list.innerHTML = rows.map(({ scene, row }) => `
+        <article class="card">
+          <p class="word">${row[0]}</p>
+          <div class="ipa">${row[1] || ""}</div>
+          <p class="meaning">${row[2]}</p>
+          <p class="example">${row[3]}</p>
+          ${q ? `<span class="scene-tag">${scene}</span>` : ""}
+        </article>
+      `).join("");
+    }
+
+    function render() {
+      renderGroups();
+      renderList();
+    }
+
+    document.getElementById("q").addEventListener("input", (e) => {
+      state.query = e.target.value;
+      renderList();
+    });
+
+    fetch("data.json")
+      .then((res) => res.json())
+      .then((data) => {
+        DATA = data;
+        render();
+      })
+      .catch(() => {
+        document.getElementById("list").innerHTML = '<div class="empty">词表加载失败，请刷新重试</div>';
+      });
+  </script>
+</body>
+</html>
