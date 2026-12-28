@@ -8,6 +8,14 @@ from pathlib import Path
 
 from extra_map import EXTRA
 from remaining_map import REMAINING
+from split_map import (
+    ACTION_MAP,
+    ACTION_ORDER,
+    DESCRIPTION_MAP,
+    DESCRIPTION_ORDER,
+    GRAMMAR_MAP,
+    GRAMMAR_ORDER,
+)
 
 SRC = Path(
     r"C:\Users\westwell\.grok\agent-host-daemon\projects\C-Users-westwell-workspace-dev-workspace-wellocean-dengbao\agent-tools\oxford5000_scenes_enriched_compact.json"
@@ -199,6 +207,22 @@ def main() -> None:
             else:
                 split += 1
 
+    def apply_split(source_scene: str, mapping: dict[str, str]) -> None:
+        rows = scenes.pop(source_scene, [])
+        missing = []
+        for row in rows:
+            target = mapping.get(row[0])
+            if not target:
+                missing.append(row[0])
+                continue
+            scenes[target].append(row)
+        if missing:
+            raise SystemExit(f"{source_scene} unmapped: {', '.join(missing)}")
+
+    apply_split("语法骨架", GRAMMAR_MAP)
+    apply_split("通用动作", ACTION_MAP)
+    apply_split("通用描述", DESCRIPTION_MAP)
+
     # stable scene order
     daily = ["吃", "喝", "拉撒洗漱", "睡与休息", "穿衣外貌", "家与家务", "身体看病"]
     life = ["出行交通", "购物金钱", "工作职业", "学习教育", "家庭人际", "情绪性格", "时间天气", "娱乐休闲", "城市公共"]
@@ -208,8 +232,11 @@ def main() -> None:
         "价值与品质", "问题与困难", "机会与选择", "时空与位置", "数量程度",
         "经济与交易", "文化宗教艺术", "政治与权力", "心理与感受", "其他概念",
     ]
-    cross = ["语法骨架", "沟通说话", "思考判断", "社会法律", "科技网络", "自然动物", "安全冲突", "通用动作", "通用描述"]
-    order = daily + life + people_places + abstract + cross
+    grammar = GRAMMAR_ORDER
+    actions = ACTION_ORDER
+    descriptions = DESCRIPTION_ORDER
+    cross = ["沟通说话", "思考判断", "社会法律", "科技网络", "自然动物", "安全冲突"]
+    order = daily + life + people_places + abstract + grammar + actions + descriptions + cross
 
     # keep any unexpected scene
     for name in list(scenes):
@@ -226,6 +253,9 @@ def main() -> None:
             "生活事务": [s for s in life if scenes.get(s)],
             "人物与物品": [s for s in people_places if scenes.get(s)],
             "抽象再分": [s for s in abstract if scenes.get(s)],
+            "语法再分": [s for s in grammar if scenes.get(s)],
+            "动作再分": [s for s in actions if scenes.get(s)],
+            "描述再分": [s for s in descriptions if scenes.get(s)],
             "跨场景": [s for s in cross if scenes.get(s)],
         },
         "hints": {
@@ -263,15 +293,53 @@ def main() -> None:
             "政治与权力": "政治、权力、国家、治理",
             "心理与感受": "想法、感受、动机、态度",
             "其他概念": "暂未归入上面细类的概念",
-            "语法骨架": "冠词、代词、介词、连词",
+            "代词冠词": "我、你、他、这、那、冠词",
+            "介词": "地点、时间、方向关系",
+            "连词连接": "因为、但是、如果、所以",
+            "数量词": "数字、多少、全部、一些",
+            "情态助动": "能、必须、应该、将会",
+            "礼貌回应": "你好、谢谢、请、对不起",
+            "疑问副词": "怎么、何时、何地、频率",
+            "移动前往": "走、跑、进出、返回",
+            "拿放给予": "拿、给、借、送、放",
+            "开始停止": "开始、继续、暂停、结束",
+            "变化增减": "变大、变小、改善、恶化",
+            "制作创造": "做、建、发明、出版",
+            "感知注意": "看、听、闻、注意",
+            "表达主张": "说、承认、建议、拒绝",
+            "查找判断": "找、查、算、证明",
+            "情绪影响": "喜欢、担心、鼓励、害怕",
+            "对抗强制": "反对、竞争、强迫、攻击",
+            "组织协作": "合作、管理、参加、允许",
+            "身体手脚": "坐、站、抓、推、折",
+            "出现隐藏": "出现、消失、隐藏、展示",
+            "包含连接": "包括、连接、分开、属于",
+            "尝试完成": "尝试、完成、使用、准备",
+            "存在发生": "存在、发生、居住、似乎",
+            "大小数量": "大小、长短、多少、轻重",
+            "外观颜色": "颜色、形状、软硬、明暗",
+            "好坏评价": "好坏、有用、出色、值得",
+            "负面评价": "糟糕、危险、有害、尴尬",
+            "难易对错": "难易、真假、清楚、准确",
+            "能力性格": "性格、态度、道德、立场",
+            "能力才干": "能力、技能、经验、强弱",
+            "时间新旧": "新旧、早晚、先后、时代",
+            "频率持续": "每天、经常、突然、暂时",
+            "可能确定": "可能、肯定、显然、据说",
+            "位置方向": "前后、内外、远近、各地",
+            "程度副词": "很、非常、几乎、完全",
+            "方式副词": "小心地、慢慢地、正确地",
+            "重要普通": "重要、普通、特别、主要",
+            "社会文化": "社会、宗教、艺术、制度",
+            "科技产业": "科学、工业、商业、技术",
+            "状态条件": "开关、空满、准备、失踪",
+            "相同不同": "相同、不同、混合、单独",
             "沟通说话": "说、问、解释、通知",
             "思考判断": "想、信、决定、分析",
             "社会法律": "法律、政治、犯罪",
             "科技网络": "电脑、网络、软件",
             "自然动物": "动植物、地理自然",
             "安全冲突": "危险、战争、救援",
-            "通用动作": "各场景都会用到的动词",
-            "通用描述": "各场景都会用到的形容和副词",
         },
         "scenes": {name: scenes[name] for name in order if scenes.get(name)},
     }
