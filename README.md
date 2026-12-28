@@ -14,4 +14,6 @@ python -m http.server 8080
 
 ## 微信使用
 
-用浏览器打开 GitHub Pages 链接即可。若微信内置浏览器显示异常，选择「在浏览器打开」。
+打开：https://huige0207.github.io/oxford-5000/
+
+若微信内置浏览器显示异常，选择「在浏览器打开」。
