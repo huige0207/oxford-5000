@@ -7,6 +7,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from extra_map import EXTRA
+from further_split import SPLITS
 from remaining_map import REMAINING
 from split_map import (
     ACTION_MAP,
@@ -293,9 +294,25 @@ def main() -> None:
     if missing_zh:
         raise SystemExit("missing Chinese: " + ", ".join(missing_zh[:30]))
 
+    for source, groups in SPLITS.items():
+        rows = {row[0].lower(): row for row in scenes.get(source, [])}
+        used = set()
+        for name, words in groups.items():
+            scenes[name] = []
+            for word in words:
+                key = word.lower()
+                if key not in rows or key in used:
+                    raise SystemExit(f"{source} split error: {word}")
+                used.add(key)
+                scenes[name].append(rows[key])
+        leftover = sorted(word for word in rows if word not in used)
+        if leftover:
+            raise SystemExit(f"{source} leftover: {', '.join(leftover)}")
+        scenes.pop(source, None)
+
     # stable scene order
-    daily = ["吃", "喝", "洗漱卫生", "睡与休息", "穿衣外貌", "家与家务", "身体看病"]
-    life = ["出行交通", "购物金钱", "工作职业", "学习教育", "家庭人际", "情绪性格", "时间天气", "娱乐休闲", "城市公共"]
+    daily = ["吃", "喝", "洗漱卫生", "睡与休息", "穿衣外貌", "家与家务", "身体部位", "生病受伤", "健康就医"]
+    life = ["出行交通", "购物金钱", "工作职业", "学习教育", "家庭人际", "心情情绪", "性格态度", "时间天气", "运动比赛", "影视音乐", "艺术爱好", "城市公共"]
     people_places = ["人物角色", "日常物品"]
     abstract = [
         "事物与部分", "过程与变化", "因果与结果", "信息与文本", "组织与制度",
@@ -305,7 +322,7 @@ def main() -> None:
     grammar = GRAMMAR_ORDER
     actions = ACTION_ORDER
     descriptions = DESCRIPTION_ORDER
-    cross = ["沟通说话", "思考判断", "社会法律", "科技网络", "自然动物", "安全冲突"]
+    cross = ["沟通说话", "思考判断", "社会法律", "科技网络", "动物", "自然地理", "物质环境", "安全冲突"]
     order = daily + life + people_places + abstract + grammar + actions + descriptions + cross
 
     # keep any unexpected scene
@@ -335,15 +352,20 @@ def main() -> None:
             "睡与休息": "睡觉、起床、休息",
             "穿衣外貌": "衣服、外貌、打扮",
             "家与家务": "房子、家具、打扫",
-            "身体看病": "身体部位、生病、就医",
+            "身体部位": "头、手、脚、内脏",
+            "生病受伤": "生病、疼痛、受伤、疫情",
+            "健康就医": "看病、吃药、手术、锻炼",
             "出行交通": "走路、开车、旅行",
             "购物金钱": "买卖、价格、银行",
             "工作职业": "上班、职业、公司",
             "学习教育": "学校、读书、考试",
             "家庭人际": "家人、朋友、称呼",
-            "情绪性格": "心情、性格、态度",
+            "心情情绪": "高兴、难过、害怕、生气",
+            "性格态度": "性格、态度、待人方式",
             "时间天气": "钟点、日期、天气",
-            "娱乐休闲": "运动、影视、爱好",
+            "运动比赛": "球类、跑步、比赛",
+            "影视音乐": "电影、音乐、表演",
+            "艺术爱好": "画画、爱好、聚会、假期",
             "城市公共": "城市、公共场所",
             "人物角色": "身份、职业称呼、人物类型",
             "日常物品": "常见物件和工具",
@@ -407,7 +429,9 @@ def main() -> None:
             "思考判断": "想、信、决定、分析",
             "社会法律": "法律、政治、犯罪",
             "科技网络": "电脑、网络、软件",
-            "自然动物": "动植物、地理自然",
+            "动物": "常见动物和身体特征",
+            "自然地理": "山水、植物、天气以外的自然",
+            "物质环境": "材料、元素、能量",
             "安全冲突": "危险、战争、救援",
         },
         "scenes": {name: scenes[name] for name in order if scenes.get(name)},

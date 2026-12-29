@@ -66,6 +66,7 @@
     }
     .toggles {
       display: flex;
+      flex-wrap: wrap;
       gap: 8px;
       margin-top: 8px;
     }
@@ -126,15 +127,41 @@
     .card.quiz {
       cursor: pointer;
     }
-    .hint {
+    .card.known {
+      opacity: 0.62;
+    }
+    .hint, .scene-hint {
       margin: 8px 0 0;
       color: var(--muted);
       font-size: 13px;
+    }
+    .scene-hint {
+      margin: -4px 0 10px;
+    }
+    .word-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
     .word {
       font-family: "Palatino Linotype", "Songti SC", serif;
       font-size: 24px;
       margin: 0;
+      flex: 1;
+    }
+    .icon-btn {
+      flex: 0 0 auto;
+      border: 1px solid var(--line);
+      background: var(--chip);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 13px;
+    }
+    .icon-btn.on {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #f7f3ea;
     }
     .ipa {
       color: var(--accent);
@@ -173,7 +200,7 @@
 <body>
   <div class="wrap">
     <h1>牛津 5000</h1>
-    <p class="lead">按场景查词。每个词有中文意思、简单英文解释和短例句。打开自测后，先看单词，点一下再显示意思。</p>
+    <p class="lead">按场景查词。点「听」读单词，点「会」记下已经会的。打开自测后，先看单词，点一下再显示意思。下次打开会回到上次的场景。</p>
     <div class="search">
       <div class="search-row">
         <input id="q" type="search" placeholder="搜索单词或中文，例如 sleep、睡觉" />
@@ -181,6 +208,7 @@
       <div class="toggles">
         <button id="zhToggle" class="zh-toggle on" type="button">中文 开</button>
         <button id="quizToggle" class="zh-toggle" type="button">自测 关</button>
+        <button id="unknownToggle" class="zh-toggle" type="button">不会 关</button>
       </div>
     </div>
     <div id="groups"></div>
@@ -188,17 +216,56 @@
       <span id="sceneTitle">吃</span>
       <span id="count"></span>
     </div>
+    <p id="sceneHint" class="scene-hint"></p>
     <div id="list"></div>
   </div>
   <script>
+    const SCENE_ALIAS = {
+      "身体看病": "身体部位",
+      "情绪性格": "心情情绪",
+      "娱乐休闲": "运动比赛",
+      "自然动物": "动物",
+    };
     const state = {
-      scene: "吃",
+      scene: localStorage.getItem("oxford5000-scene") || "吃",
       query: "",
       showZh: localStorage.getItem("oxford5000-show-zh") !== "0",
       quiz: localStorage.getItem("oxford5000-quiz") === "1",
+      unknownOnly: localStorage.getItem("oxford5000-unknown-only") === "1",
+      known: loadKnown(),
       revealed: new Set(),
     };
     let DATA = null;
+
+    function loadKnown() {
+      try {
+        const raw = JSON.parse(localStorage.getItem("oxford5000-known") || "[]");
+        return new Set(Array.isArray(raw) ? raw : []);
+      } catch {
+        return new Set();
+      }
+    }
+
+    function saveKnown() {
+      localStorage.setItem("oxford5000-known", JSON.stringify([...state.known]));
+    }
+
+    function wordKey(word) {
+      return (word || "").toLowerCase();
+    }
+
+    function isKnown(word) {
+      return state.known.has(wordKey(word));
+    }
+
+    function speak(word) {
+      if (!window.speechSynthesis || !word) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(word);
+      utter.lang = "en-US";
+      utter.rate = 0.92;
+      window.speechSynthesis.speak(utter);
+    }
 
     function matches(row, q) {
       if (!q) return true;
@@ -216,6 +283,9 @@
       const quizBtn = document.getElementById("quizToggle");
       quizBtn.className = "zh-toggle" + (state.quiz ? " on" : "");
       quizBtn.textContent = state.quiz ? "自测 开" : "自测 关";
+      const unknownBtn = document.getElementById("unknownToggle");
+      unknownBtn.className = "zh-toggle" + (state.unknownOnly ? " on" : "");
+      unknownBtn.textContent = state.unknownOnly ? "不会 开" : "不会 关";
       document.getElementById("q").placeholder = state.quiz
         ? "搜索单词，例如 sleep"
         : state.showZh
@@ -240,6 +310,7 @@
           btn.onclick = () => {
             state.scene = scene;
             state.revealed.clear();
+            localStorage.setItem("oxford5000-scene", scene);
             render();
           };
           chips.appendChild(btn);
@@ -250,23 +321,32 @@
 
     function currentRows() {
       const q = state.query.trim().toLowerCase();
+      const keep = (row) => !state.unknownOnly || !isKnown(row[0]);
       if (q) {
         const hits = [];
         DATA.order.forEach((scene) => {
           (DATA.scenes[scene] || []).forEach((row) => {
-            if (matches(row, q)) hits.push({ scene, row });
+            if (matches(row, q) && keep(row)) hits.push({ scene, row });
           });
         });
         return hits;
       }
-      return (DATA.scenes[state.scene] || []).map((row) => ({ scene: state.scene, row }));
+      return (DATA.scenes[state.scene] || [])
+        .filter(keep)
+        .map((row) => ({ scene: state.scene, row }));
     }
 
     function renderList() {
       const rows = currentRows();
       const q = state.query.trim();
+      const sceneRows = DATA.scenes[state.scene] || [];
+      const unknownCount = sceneRows.filter((row) => !isKnown(row[0])).length;
       document.getElementById("sceneTitle").textContent = q ? "搜索结果" : state.scene;
-      document.getElementById("count").textContent = rows.length + " 词";
+      document.getElementById("count").textContent = q
+        ? rows.length + " 词"
+        : rows.length + " 词，不会 " + unknownCount;
+      const hint = document.getElementById("sceneHint");
+      hint.textContent = q ? "" : ((DATA.hints && DATA.hints[state.scene]) || "");
       const list = document.getElementById("list");
       if (!rows.length) {
         list.innerHTML = '<div class="empty">没有找到相关单词</div>';
@@ -274,9 +354,14 @@
       }
       list.innerHTML = rows.map(({ scene, row }) => {
         const hidden = state.quiz && !state.revealed.has(row[0]);
+        const known = isKnown(row[0]);
         return `
-        <article class="card${state.quiz ? " quiz" : ""}" data-word="${row[0]}">
-          <p class="word">${row[0]}</p>
+        <article class="card${state.quiz ? " quiz" : ""}${known ? " known" : ""}" data-word="${row[0]}">
+          <div class="word-row">
+            <p class="word">${row[0]}</p>
+            <button class="icon-btn" type="button" data-speak="${row[0]}">听</button>
+            <button class="icon-btn${known ? " on" : ""}" type="button" data-known="${row[0]}">${known ? "已会" : "会"}</button>
+          </div>
           <div class="ipa">${row[1] || ""}</div>
           ${hidden ? `<p class="hint">点一下看意思</p>` : `
             ${state.showZh ? `<p class="zh">${row[2] || ""}</p>` : ""}
@@ -286,16 +371,6 @@
           ${q ? `<span class="scene-tag">${scene}</span>` : ""}
         </article>`;
       }).join("");
-      if (state.quiz) {
-        list.querySelectorAll(".card").forEach((card) => {
-          card.onclick = () => {
-            const word = card.getAttribute("data-word");
-            if (state.revealed.has(word)) state.revealed.delete(word);
-            else state.revealed.add(word);
-            renderList();
-          };
-        });
-      }
     }
 
     function render() {
@@ -322,10 +397,43 @@
       render();
     });
 
+    document.getElementById("unknownToggle").addEventListener("click", () => {
+      state.unknownOnly = !state.unknownOnly;
+      localStorage.setItem("oxford5000-unknown-only", state.unknownOnly ? "1" : "0");
+      render();
+    });
+
+    document.getElementById("list").addEventListener("click", (e) => {
+      const speakBtn = e.target.closest("[data-speak]");
+      if (speakBtn) {
+        speak(speakBtn.getAttribute("data-speak"));
+        return;
+      }
+      const knownBtn = e.target.closest("[data-known]");
+      if (knownBtn) {
+        const key = wordKey(knownBtn.getAttribute("data-known"));
+        if (state.known.has(key)) state.known.delete(key);
+        else state.known.add(key);
+        saveKnown();
+        renderList();
+        return;
+      }
+      if (!state.quiz) return;
+      const card = e.target.closest(".card");
+      if (!card) return;
+      const word = card.getAttribute("data-word");
+      if (state.revealed.has(word)) state.revealed.delete(word);
+      else state.revealed.add(word);
+      renderList();
+    });
+
     fetch("data.json")
       .then((res) => res.json())
       .then((data) => {
         DATA = data;
+        const saved = SCENE_ALIAS[state.scene] || state.scene;
+        state.scene = data.scenes[saved] ? saved : "吃";
+        localStorage.setItem("oxford5000-scene", state.scene);
         render();
       })
       .catch(() => {
