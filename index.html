@@ -64,6 +64,11 @@
       font-size: 16px;
       outline: none;
     }
+    .toggles {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
     .zh-toggle {
       flex: 0 0 auto;
       border: 1px solid var(--line);
@@ -118,6 +123,14 @@
       padding: 12px 14px;
       margin-bottom: 10px;
     }
+    .card.quiz {
+      cursor: pointer;
+    }
+    .hint {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
     .word {
       font-family: "Palatino Linotype", "Songti SC", serif;
       font-size: 24px;
@@ -160,11 +173,14 @@
 <body>
   <div class="wrap">
     <h1>牛津 5000</h1>
-    <p class="lead">按场景查词。每个词有中文意思、简单英文解释和短例句。不想看中文时，可以关掉。</p>
+    <p class="lead">按场景查词。每个词有中文意思、简单英文解释和短例句。打开自测后，先看单词，点一下再显示意思。</p>
     <div class="search">
       <div class="search-row">
         <input id="q" type="search" placeholder="搜索单词或中文，例如 sleep、睡觉" />
+      </div>
+      <div class="toggles">
         <button id="zhToggle" class="zh-toggle on" type="button">中文 开</button>
+        <button id="quizToggle" class="zh-toggle" type="button">自测 关</button>
       </div>
     </div>
     <div id="groups"></div>
@@ -179,11 +195,14 @@
       scene: "吃",
       query: "",
       showZh: localStorage.getItem("oxford5000-show-zh") !== "0",
+      quiz: localStorage.getItem("oxford5000-quiz") === "1",
+      revealed: new Set(),
     };
     let DATA = null;
 
     function matches(row, q) {
       if (!q) return true;
+      if (state.quiz) return row[0].toLowerCase().includes(q);
       return row[0].toLowerCase().includes(q)
         || (state.showZh && (row[2] || "").toLowerCase().includes(q))
         || (row[3] || "").toLowerCase().includes(q)
@@ -191,12 +210,17 @@
     }
 
     function syncToggle() {
-      const btn = document.getElementById("zhToggle");
-      btn.className = "zh-toggle" + (state.showZh ? " on" : "");
-      btn.textContent = state.showZh ? "中文 开" : "中文 关";
-      document.getElementById("q").placeholder = state.showZh
-        ? "搜索单词或中文，例如 sleep、睡觉"
-        : "搜索单词、解释或例句，例如 sleep";
+      const zhBtn = document.getElementById("zhToggle");
+      zhBtn.className = "zh-toggle" + (state.showZh ? " on" : "");
+      zhBtn.textContent = state.showZh ? "中文 开" : "中文 关";
+      const quizBtn = document.getElementById("quizToggle");
+      quizBtn.className = "zh-toggle" + (state.quiz ? " on" : "");
+      quizBtn.textContent = state.quiz ? "自测 开" : "自测 关";
+      document.getElementById("q").placeholder = state.quiz
+        ? "搜索单词，例如 sleep"
+        : state.showZh
+          ? "搜索单词或中文，例如 sleep、睡觉"
+          : "搜索单词、解释或例句，例如 sleep";
     }
 
     function renderGroups() {
@@ -215,6 +239,7 @@
           btn.textContent = scene + " " + (DATA.counts[scene] || 0);
           btn.onclick = () => {
             state.scene = scene;
+            state.revealed.clear();
             render();
           };
           chips.appendChild(btn);
@@ -247,16 +272,30 @@
         list.innerHTML = '<div class="empty">没有找到相关单词</div>';
         return;
       }
-      list.innerHTML = rows.map(({ scene, row }) => `
-        <article class="card">
+      list.innerHTML = rows.map(({ scene, row }) => {
+        const hidden = state.quiz && !state.revealed.has(row[0]);
+        return `
+        <article class="card${state.quiz ? " quiz" : ""}" data-word="${row[0]}">
           <p class="word">${row[0]}</p>
           <div class="ipa">${row[1] || ""}</div>
-          ${state.showZh ? `<p class="zh">${row[2] || ""}</p>` : ""}
-          <p class="meaning">${row[3] || ""}</p>
-          <p class="example">${row[4] || ""}</p>
+          ${hidden ? `<p class="hint">点一下看意思</p>` : `
+            ${state.showZh ? `<p class="zh">${row[2] || ""}</p>` : ""}
+            <p class="meaning">${row[3] || ""}</p>
+            <p class="example">${row[4] || ""}</p>
+          `}
           ${q ? `<span class="scene-tag">${scene}</span>` : ""}
-        </article>
-      `).join("");
+        </article>`;
+      }).join("");
+      if (state.quiz) {
+        list.querySelectorAll(".card").forEach((card) => {
+          card.onclick = () => {
+            const word = card.getAttribute("data-word");
+            if (state.revealed.has(word)) state.revealed.delete(word);
+            else state.revealed.add(word);
+            renderList();
+          };
+        });
+      }
     }
 
     function render() {
@@ -273,6 +312,13 @@
     document.getElementById("zhToggle").addEventListener("click", () => {
       state.showZh = !state.showZh;
       localStorage.setItem("oxford5000-show-zh", state.showZh ? "1" : "0");
+      render();
+    });
+
+    document.getElementById("quizToggle").addEventListener("click", () => {
+      state.quiz = !state.quiz;
+      state.revealed.clear();
+      localStorage.setItem("oxford5000-quiz", state.quiz ? "1" : "0");
       render();
     });
 

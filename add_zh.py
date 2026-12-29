@@ -7,6 +7,8 @@ import json
 import re
 from pathlib import Path
 
+from zh_fixes import FIXES
+
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data.json"
 DICT = ROOT / "oxford5000_zh.csv"
@@ -410,6 +412,7 @@ MANUAL = {
     "enter": "进入",
     "above": "在上面",
 }
+MANUAL.update(FIXES)
 
 JUNK = ("字母", "ampere", "音阶", "等于hay", "元素", "轮空", "砹", "阿特")
 
@@ -529,6 +532,11 @@ def main() -> None:
             key = word.lower()
             if key in MANUAL:
                 zh[word] = MANUAL[key]
+                continue
+            # Keep a gloss that was already reviewed. Re-parsing the
+            # dictionary often picks the wrong part of speech.
+            if len(row) > 4 and row[2]:
+                zh[word] = row[2]
                 continue
             raw = lookup_text(word, table)
             english = row[3] if len(row) > 4 else row[2]
