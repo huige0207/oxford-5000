@@ -49,6 +49,11 @@
       background: var(--paper);
       padding: 8px 0 10px;
     }
+    .search-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
     input[type="search"] {
       width: 100%;
       border: 1px solid var(--line);
@@ -58,6 +63,21 @@
       padding: 12px 14px;
       font-size: 16px;
       outline: none;
+    }
+    .zh-toggle {
+      flex: 0 0 auto;
+      border: 1px solid var(--line);
+      background: var(--chip);
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 11px 12px;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .zh-toggle.on {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #f7f3ea;
     }
     .group-label {
       margin: 14px 0 8px;
@@ -108,11 +128,18 @@
       font-size: 14px;
       margin-top: 2px;
     }
+    .zh {
+      margin: 6px 0 0;
+      font-size: 17px;
+      font-weight: 650;
+      line-height: 1.4;
+    }
     .meaning, .example {
-      margin: 8px 0 0;
+      margin: 6px 0 0;
       line-height: 1.55;
       font-size: 15px;
     }
+    .meaning { color: #3d3832; }
     .example { color: var(--muted); }
     .scene-tag {
       display: inline-block;
@@ -133,9 +160,12 @@
 <body>
   <div class="wrap">
     <h1>牛津 5000</h1>
-    <p class="lead">按场景查词。每个词有美式音标、简单英文解释和短例句。大场景已拆成更细的类别，方便一次学完。</p>
+    <p class="lead">按场景查词。每个词有中文意思、简单英文解释和短例句。不想看中文时，可以关掉。</p>
     <div class="search">
-      <input id="q" type="search" placeholder="搜索单词、解释或例句，例如 sleep" />
+      <div class="search-row">
+        <input id="q" type="search" placeholder="搜索单词或中文，例如 sleep、睡觉" />
+        <button id="zhToggle" class="zh-toggle on" type="button">中文 开</button>
+      </div>
     </div>
     <div id="groups"></div>
     <div class="meta">
@@ -145,14 +175,28 @@
     <div id="list"></div>
   </div>
   <script>
-    const state = { scene: "吃", query: "" };
+    const state = {
+      scene: "吃",
+      query: "",
+      showZh: localStorage.getItem("oxford5000-show-zh") !== "0",
+    };
     let DATA = null;
 
     function matches(row, q) {
       if (!q) return true;
       return row[0].toLowerCase().includes(q)
-        || row[2].toLowerCase().includes(q)
-        || row[3].toLowerCase().includes(q);
+        || (state.showZh && (row[2] || "").toLowerCase().includes(q))
+        || (row[3] || "").toLowerCase().includes(q)
+        || (row[4] || "").toLowerCase().includes(q);
+    }
+
+    function syncToggle() {
+      const btn = document.getElementById("zhToggle");
+      btn.className = "zh-toggle" + (state.showZh ? " on" : "");
+      btn.textContent = state.showZh ? "中文 开" : "中文 关";
+      document.getElementById("q").placeholder = state.showZh
+        ? "搜索单词或中文，例如 sleep、睡觉"
+        : "搜索单词、解释或例句，例如 sleep";
     }
 
     function renderGroups() {
@@ -207,14 +251,16 @@
         <article class="card">
           <p class="word">${row[0]}</p>
           <div class="ipa">${row[1] || ""}</div>
-          <p class="meaning">${row[2]}</p>
-          <p class="example">${row[3]}</p>
+          ${state.showZh ? `<p class="zh">${row[2] || ""}</p>` : ""}
+          <p class="meaning">${row[3] || ""}</p>
+          <p class="example">${row[4] || ""}</p>
           ${q ? `<span class="scene-tag">${scene}</span>` : ""}
         </article>
       `).join("");
     }
 
     function render() {
+      syncToggle();
       renderGroups();
       renderList();
     }
@@ -222,6 +268,12 @@
     document.getElementById("q").addEventListener("input", (e) => {
       state.query = e.target.value;
       renderList();
+    });
+
+    document.getElementById("zhToggle").addEventListener("click", () => {
+      state.showZh = !state.showZh;
+      localStorage.setItem("oxford5000-show-zh", state.showZh ? "1" : "0");
+      render();
     });
 
     fetch("data.json")

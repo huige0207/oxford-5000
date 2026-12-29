@@ -21,6 +21,40 @@ SRC = Path(
     r"C:\Users\westwell\.grok\agent-host-daemon\projects\C-Users-westwell-workspace-dev-workspace-wellocean-dengbao\agent-tools\oxford5000_scenes_enriched_compact.json"
 )
 OUT = Path(r"C:\Users\westwell\workspace\github\oxford-5000\data.json")
+ZH_PATH = Path(__file__).resolve().parent / "zh.json"
+
+# Fix clear misplacements after the original scene split.
+RECLASS = {
+    "pregnant": "身体看病",
+    "bond": "经济与交易",
+    "umbrella": "日常物品",
+    "watch": "日常物品",
+    "anxiety": "心理与感受",
+    "depression": "心理与感受",
+    "stress": "心理与感受",
+    "suicide": "心理与感受",
+    "counselling": "心理与感受",
+    "book": "学习教育",
+    "news": "信息与文本",
+    "newspaper": "信息与文本",
+    "magazine": "信息与文本",
+    "change": "过程与变化",
+    "quality": "价值与品质",
+    "size": "大小数量",
+    "bat": "娱乐休闲",
+    "cabinet": "家与家务",
+    "facility": "城市公共",
+    "colony": "城市公共",
+    "forum": "城市公共",
+    "stall": "城市公共",
+    "chamber": "城市公共",
+    "dam": "城市公共",
+    "homeland": "城市公共",
+    "hub": "城市公共",
+    "outlet": "城市公共",
+    "pit": "城市公共",
+    "refuge": "城市公共",
+}
 
 # Move concrete leftovers out of 抽象概念 into existing scenes.
 MOVE = {
@@ -223,10 +257,46 @@ def main() -> None:
     apply_split("通用动作", ACTION_MAP)
     apply_split("通用描述", DESCRIPTION_MAP)
 
+    missing_reclass = []
+    for word, target in RECLASS.items():
+        found = None
+        source = None
+        for name, rows in scenes.items():
+            for row in rows:
+                if row[0] == word:
+                    found = row
+                    source = name
+                    break
+            if found:
+                break
+        if not found:
+            missing_reclass.append(word)
+            continue
+        if source != target:
+            scenes[source] = [row for row in scenes[source] if row[0] != word]
+            scenes[target].append(found)
+    if missing_reclass:
+        raise SystemExit("reclass missing: " + ", ".join(missing_reclass))
+
+    zh_map = json.loads(ZH_PATH.read_text(encoding="utf-8"))
+    missing_zh = []
+    for rows in scenes.values():
+        for row in rows:
+            gloss = zh_map.get(row[0])
+            if not gloss:
+                missing_zh.append(row[0])
+                continue
+            if len(row) == 4:
+                row.insert(2, gloss)
+            else:
+                row[2] = gloss
+    if missing_zh:
+        raise SystemExit("missing Chinese: " + ", ".join(missing_zh[:30]))
+
     # stable scene order
     daily = ["吃", "喝", "拉撒洗漱", "睡与休息", "穿衣外貌", "家与家务", "身体看病"]
     life = ["出行交通", "购物金钱", "工作职业", "学习教育", "家庭人际", "情绪性格", "时间天气", "娱乐休闲", "城市公共"]
-    people_places = ["人物角色", "日常物品", "地点场所"]
+    people_places = ["人物角色", "日常物品"]
     abstract = [
         "事物与部分", "过程与变化", "因果与结果", "信息与文本", "组织与制度",
         "价值与品质", "问题与困难", "机会与选择", "时空与位置", "数量程度",
@@ -277,7 +347,6 @@ def main() -> None:
             "城市公共": "城市、公共场所",
             "人物角色": "身份、职业称呼、人物类型",
             "日常物品": "常见物件和工具",
-            "地点场所": "具体地点和场所",
             "事物与部分": "东西、部分、种类、组成",
             "过程与变化": "过程、发展、变化、完成",
             "因果与结果": "原因、结果、目的、影响",

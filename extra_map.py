@@ -24,11 +24,6 @@ EXTRA = {
         ancestor alien monster ghost devil angel demon villain hero champion fool critic
         specialist expert professional? practitioner? aide assistant? clerk? waiter?
         """,
-    "地点场所": """
-        cave desert arena casino cemetery chamber embassy headquarters lobby monument nursery
-        pit stall studio venue warehouse resort shelter site spot zone field ground land
-        territory colony homeland kingdom empire republic forum hub outlet stall pit
-        """,
     "身体看病": "cheek palm wrist lap pregnancy breathing obesity medication vaccination injection disability organ cell gene",
     "吃": "ice cream",
     "穿衣外貌": "t-shirt mask",
@@ -189,7 +184,7 @@ EXTRA = {
         pride shame guilt grief suffering concern desire laughter
         """,
     "时间天气": "lifetime meantime duration anniversary generation age chill",
-    "城市公共": "cemetery embassy headquarters monument lobby nursery shelter tourism",
+    "城市公共": "cemetery embassy headquarters monument lobby nursery shelter tourism facility colony forum stall chamber dam homeland hub outlet pit refuge",
     "出行交通": "driving tire auto motorist transportation navigation vessel fleet trail pathway",
     "购物金钱": "auction bid payment spending consumer customer client goods commodity rental",
     "学习教育": "academy tuition examination diary journal discipline",
