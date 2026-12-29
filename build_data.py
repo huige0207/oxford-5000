@@ -226,7 +226,7 @@ def main() -> None:
 
     for scene, rows in src["scenes"].items():
         if scene != "抽象概念":
-            scenes[scene].extend(rows)
+            scenes["洗漱卫生" if scene == "拉撒洗漱" else scene].extend(rows)
             continue
         for row in rows:
             word = row[0]
@@ -294,7 +294,7 @@ def main() -> None:
         raise SystemExit("missing Chinese: " + ", ".join(missing_zh[:30]))
 
     # stable scene order
-    daily = ["吃", "喝", "拉撒洗漱", "睡与休息", "穿衣外貌", "家与家务", "身体看病"]
+    daily = ["吃", "喝", "洗漱卫生", "睡与休息", "穿衣外貌", "家与家务", "身体看病"]
     life = ["出行交通", "购物金钱", "工作职业", "学习教育", "家庭人际", "情绪性格", "时间天气", "娱乐休闲", "城市公共"]
     people_places = ["人物角色", "日常物品"]
     abstract = [
@@ -331,7 +331,7 @@ def main() -> None:
         "hints": {
             "吃": "吃饭、做饭、味道、餐具",
             "喝": "喝水、咖啡、酒水",
-            "拉撒洗漱": "卫生间、洗澡、刷牙",
+            "洗漱卫生": "卫生间、洗澡、刷牙",
             "睡与休息": "睡觉、起床、休息",
             "穿衣外貌": "衣服、外貌、打扮",
             "家与家务": "房子、家具、打扫",
