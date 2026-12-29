@@ -163,10 +163,22 @@
       border-color: var(--accent);
       color: #f7f3ea;
     }
+    .meta-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
     .ipa {
       color: var(--accent);
       font-size: 14px;
-      margin-top: 2px;
+    }
+    .pos {
+      color: var(--muted);
+      font-size: 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 1px 8px;
     }
     .zh {
       margin: 6px 0 0;
@@ -200,7 +212,7 @@
 <body>
   <div class="wrap">
     <h1>牛津 5000</h1>
-    <p class="lead">按场景查词。点「听」读单词，点「会」记下已经会的。打开自测后，先看单词，点一下再显示意思。点「今日复习」会先看还不会的词。下次打开会回到上次的场景。</p>
+    <p class="lead">按场景查词。每个词标了词性。点「会」记下已经会的。打开自测后，先看单词，点一下再显示意思。点「今日复习」会先看还不会的词。下次打开会回到上次的场景。</p>
     <div class="search">
       <div class="search-row">
         <input id="q" type="search" placeholder="搜索单词或中文，例如 sleep、睡觉" />
@@ -273,39 +285,11 @@
       return state.known.has(wordKey(word));
     }
 
-    const SPEAK_AS = {
-      read: "reed",
-      lead: "leed",
-      live: "liv",
-      wind: "wind",
-      bass: "base",
-      close: "cloze",
-      use: "yooz",
-      wound: "woond",
-      tear: "tair",
-      excuse: "excuze",
-    };
-
-    function pickVoice() {
-      if (!window.speechSynthesis) return null;
-      const voices = window.speechSynthesis.getVoices() || [];
-      return voices.find((voice) => voice.lang === "en-US")
-        || voices.find((voice) => (voice.lang || "").toLowerCase().startsWith("en-us"))
-        || voices.find((voice) => (voice.lang || "").toLowerCase().startsWith("en"))
-        || null;
-    }
-
-    function speak(word) {
-      if (!window.speechSynthesis || !word) return;
-      const shown = headword(word);
-      const text = SPEAK_AS[shown.toLowerCase()] || shown;
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = "en-US";
-      utter.rate = 0.92;
-      const voice = pickVoice();
-      if (voice) utter.voice = voice;
-      window.speechSynthesis.speak(utter);
+    function escapeHtml(text) {
+      return String(text || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
     }
 
     function matches(row, q) {
@@ -489,14 +473,16 @@
         <article class="card${state.quiz ? " quiz" : ""}${known ? " known" : ""}" data-word="${row[0]}">
           <div class="word-row">
             <p class="word">${headword(row[0])}</p>
-            <button class="icon-btn" type="button" data-speak="${row[0]}">听</button>
             <button class="icon-btn${known ? " on" : ""}" type="button" data-known="${row[0]}">${known ? "已会" : "会"}</button>
           </div>
-          <div class="ipa">${row[1] || ""}</div>
+          <div class="meta-row">
+            <div class="ipa">${row[1] || ""}</div>
+            ${row[5] ? `<span class="pos">${escapeHtml(row[5])}</span>` : ""}
+          </div>
           ${hidden ? `<p class="hint">点一下看意思</p>` : `
-            ${state.showZh ? `<p class="zh">${row[2] || ""}</p>` : ""}
-            <p class="meaning">${row[3] || ""}</p>
-            <p class="example">${row[4] || ""}</p>
+            ${state.showZh ? `<p class="zh">${escapeHtml(row[2] || "")}</p>` : ""}
+            <p class="meaning">${escapeHtml(row[3] || "")}</p>
+            <p class="example">${escapeHtml(row[4] || "")}</p>
           `}
           ${q || state.scene === REVIEW_SCENE ? `<span class="scene-tag">${scene}</span>` : ""}
         </article>`;
@@ -534,11 +520,6 @@
     });
 
     document.getElementById("list").addEventListener("click", (e) => {
-      const speakBtn = e.target.closest("[data-speak]");
-      if (speakBtn) {
-        speak(speakBtn.getAttribute("data-speak"));
-        return;
-      }
       const knownBtn = e.target.closest("[data-known]");
       if (knownBtn) {
         const key = wordKey(knownBtn.getAttribute("data-known"));

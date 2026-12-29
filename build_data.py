@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -25,6 +26,49 @@ SRC = Path(
 )
 OUT = Path(r"C:\Users\westwell\workspace\github\oxford-5000\data.json")
 ZH_PATH = Path(__file__).resolve().parent / "zh.json"
+POS_SRC = Path(
+    r"C:\Users\westwell\.grok\agent-host-daemon\projects\C-Users-westwell-workspace-dev-workspace-wellocean-dengbao\agent-tools\oxford5000_scenes.json"
+)
+POS_LABELS = {
+    "n": "名词",
+    "noun": "名词",
+    "v": "动词",
+    "adj": "形容词",
+    "adv": "副词",
+    "prep": "介词",
+    "pron": "代词",
+    "number": "数词",
+    "det": "限定词",
+    "conj": "连词",
+    "exclam": "感叹词",
+    "modal v": "情态动词",
+    "indefinite article": "不定冠词",
+    "definite article": "定冠词",
+}
+POS_OVERRIDES = {
+    "may": "情态动词",
+    "cannot": "情态动词",
+}
+
+
+def attach_pos(scenes: dict[str, list]) -> None:
+    data = json.loads(POS_SRC.read_text(encoding="utf-8"))
+    pos_map = {item["word"].lower(): item.get("pos", "") for item in data.get("items", [])}
+    missing = []
+    for rows in scenes.values():
+        for row in rows:
+            shown = re.sub(r"\d+$", "", row[0]).lower()
+            raw = pos_map.get(row[0].lower()) or pos_map.get(shown) or ""
+            label = POS_OVERRIDES.get(shown) or POS_LABELS.get(raw, "")
+            if not label:
+                missing.append(row[0])
+                continue
+            if len(row) >= 6:
+                row[5] = label
+            else:
+                row.append(label)
+    if missing:
+        raise SystemExit("missing pos: " + ", ".join(missing[:30]))
 
 # Fix clear misplacements after the original scene split.
 RECLASS = {
@@ -321,6 +365,7 @@ def main() -> None:
         scenes.pop(source, None)
 
     card_stats = apply_card_fixes(scenes)
+    attach_pos(scenes)
 
     # stable scene order
     daily = ["吃", "喝", "洗漱卫生", "睡与休息", "穿衣外貌", "家与家务", "身体部位", "生病受伤", "健康就医"]

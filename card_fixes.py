@@ -601,24 +601,81 @@ UNCOUNT_TEMPLATES = [
     "She asked for some {w}.",
     "The {w} is important here.",
 ]
-VERB_TEMPLATES = [
-    "I want to {w} today.",
-    "They tried to {w}.",
+SENSE_FIXES = {
+    "designer": ("a person who plans how something will look", "The designer showed us the new logo."),
+    "gender": ("whether someone is male, female, or another identity", "Please write your name and gender on the form."),
+    "sexuality": ("a person's sexual feelings and identity", "She talked openly about her sexuality."),
+    "mood": ("the way you feel at a particular time", "She is in a good mood today."),
+    "sympathetic": ("showing that you understand someone's feelings", "The nurse was sympathetic."),
+    "stunning": ("extremely beautiful or surprising", "The view from the hill was stunning."),
+    "club": ("a group of people who meet to share an interest", "He joined a chess club."),
+    "vacation": ("a time when you stop work and travel or rest", "We are going on vacation next week."),
+    "capital": ("the main city of a country; also money used to start a business", "Paris is the capital of France."),
+    "opponent": ("a person you compete or argue against", "She shook hands with her opponent."),
+    "flying": ("traveling through the air, especially by plane", "Flying makes her nervous."),
+    "generation": ("all the people born around the same time", "My parents' generation grew up without the internet."),
+    "file": ("a set of papers or computer information kept together", "Please save the file on your computer."),
+    "service": ("help that a business or person gives you", "The service at the restaurant was excellent."),
+    "promotion": ("a move to a higher job; also an effort to sell something", "She got a promotion last month."),
+    "client": ("a person who pays a business or professional for help", "The lawyer met her client at ten."),
+    "discount": ("a lower price than usual", "Students get a discount on tickets."),
+    "dividend": ("money a company pays to its shareholders", "The company paid a dividend this year."),
+    "rental": ("something you pay to use for a time, such as a car or apartment", "The car rental was fifty dollars a day."),
+    "delivery": ("the act of bringing goods to someone", "The delivery arrived before noon."),
+    "account": ("a record of money at a bank; also an explanation of events", "I checked my bank account."),
+    "duty": ("something you must do because it is your job or responsibility", "It is the guard's duty to lock the door."),
+    "start-up": ("a new company, often a small one", "She works at a tech start-up."),
+    "traveler": ("a person who is going from one place to another", "The traveler showed his passport."),
+    "objective": ("a goal you are trying to reach", "Our objective is to finish by Friday."),
+    "invest": ("to put money or time into something so it will grow", "They invest in small companies."),
+    "expensive": ("costing a lot of money", "This restaurant is expensive."),
+    "reservation": ("an arrangement to keep a seat, room, or ticket", "I made a reservation for dinner."),
+    "palm": ("the inside of the hand", "She rested her chin on her palm."),
+    "parent": ("a father or mother", "Every parent worries about their child."),
+    "century": ("a period of 100 years", "This building is more than a century old."),
+    "joy": ("a feeling of great happiness", "The children shouted with joy."),
+    "revise": ("to change something in order to improve it", "Please revise the report before Friday."),
+    "economic": ("related to money, business, or the economy", "The country has economic problems."),
+    "price": ("the amount of money you pay for something", "The price of bread went up."),
+    "test": ("a set of questions or a check to see how good something is", "We have a math test tomorrow."),
+    "sympathetic": ("showing that you understand someone's feelings", "The nurse was sympathetic."),
+}
+
+VERB_FRAMES = [
+    "They decided to {w} soon.",
     "She learned how to {w}.",
-    "We should {w} together.",
-    "He can {w} if he wants.",
+    "We need to {w} today.",
+    "He wants to {w} this week.",
 ]
-ADJ_TEMPLATES = [
-    "This looks {w}.",
-    "The result was {w}.",
-    "People said it was {w}.",
-    "That seems {w} to me.",
+ADJ_FRAMES = [
+    "She was {w}.",
+    "That was {w}.",
+    "The news made her {w}.",
+    "Everyone agreed it was {w}.",
 ]
-ADV_TEMPLATES = [
+ADV_FRAMES = [
     "She spoke {w}.",
-    "He did the work {w}.",
-    "They left {w}.",
-    "Please answer {w}.",
+    "He answered {w}.",
+    "They finished {w}.",
+    "Please listen {w}.",
+]
+NOUN_FRAMES = [
+    "I heard about the {w} this morning.",
+    "We talked about the {w} after class.",
+    "The {w} is important in this situation.",
+    "She asked a question about the {w}.",
+]
+PERSON_FRAMES = [
+    "The {w} helped me yesterday.",
+    "I spoke to the {w} this morning.",
+    "The {w} answered my question.",
+    "We waited for the {w}.",
+]
+UNCOUNT_FRAMES = [
+    "We need more {w}.",
+    "There is not much {w} left.",
+    "She asked for some {w}.",
+    "I learned a lot about {w}.",
 ]
 
 
@@ -633,12 +690,20 @@ def load_curated() -> dict[str, tuple[str, str]]:
         from curated_simple import CURATED
         from curated_simple_extra import EXTRA
         from curated_fallbacks import FALLBACKS
+        from natural_rest import REST
     except ImportError:
-        return {}
+        REST = {}
+        try:
+            from curated_simple import CURATED
+            from curated_simple_extra import EXTRA
+            from curated_fallbacks import FALLBACKS
+        except ImportError:
+            return {}
     merged = {}
     merged.update(CURATED)
     merged.update(EXTRA)
     merged.update(FALLBACKS)
+    merged.update(REST)
     return merged
 
 
@@ -696,6 +761,8 @@ def weak_example(example: str, word: str) -> bool:
         return True
     if len(ex.split()) < 3:
         return True
+    if any(bad in ex.lower() for bad in ("playboy", "flying visit", "botany", "reagent", "barbwire")):
+        return True
     low = ex.lower()
     stem = shown[:-1] if shown.endswith("e") else shown
     if shown not in low and stem not in low and shown.replace("-", " ") not in low:
@@ -722,6 +789,12 @@ def meaning_needs_fix(word: str, meaning: str) -> bool:
         return True
     if "moo-cow" in ml or "stairway between" in ml or "hose that carries" in ml or "young goat" in ml:
         return True
+    if any(bad in ml for bad in (
+        "plots or intrigues", "verb inflection", "sympathetic nervous",
+        "minor suit", "legally void", "a that part", "an of or relating",
+        "genetically related organisms", "alphabetic characters",
+    )):
+        return True
     if len(m.split()) > 22:
         return True
     return False
@@ -731,7 +804,17 @@ def pick(templates: list[str], word: str) -> str:
     return templates[sum(ord(ch) for ch in word) % len(templates)]
 
 
-def generate_example(word: str, pos: str, scene: str, meaning: str) -> str:
+def is_person(meaning: str, zh: str) -> bool:
+    text = (meaning or "").lower()
+    gloss = zh or ""
+    if text.startswith(("a person", "someone", "a man", "a woman", "a child")):
+        return True
+    if gloss in {"器官", "太阳", "波浪"}:
+        return False
+    return any(gloss.endswith(end) for end in ("人", "者", "员", "师", "家", "手"))
+
+
+def generate_example(word: str, pos: str, scene: str, meaning: str, zh: str = "") -> str:
     shown = headword(word)
     key = shown.lower()
     pos = (pos or "").lower()
@@ -746,33 +829,25 @@ def generate_example(word: str, pos: str, scene: str, meaning: str) -> str:
         else:
             pos = "n"
 
-    if pos.startswith("v"):
-        third, past, ing = verb_forms(shown.split()[-1] if " " in shown else shown)
-        template = pick(VERB_TEMPLATES, shown)
-        return template.format(w=shown, w3=third, past=past, ing=ing)
-    if pos.startswith("adj"):
-        text = pick(ADJ_TEMPLATES, shown).format(w=shown)
-        if text.startswith("It was a ") and shown[:1].lower() in "aeiou":
-            text = "It was an " + shown + " day."
-        return text
-    if pos.startswith("adv"):
-        return pick(ADV_TEMPLATES, shown).format(w=shown)
-    if pos.startswith("prep") or pos.startswith("conj") or pos.startswith("pron") or pos.startswith("det"):
-        return f"We use {shown} in many everyday sentences."
-
-    if key in UNCOUNTABLE:
-        return pick(UNCOUNT_TEMPLATES, shown).format(w=shown)
-    if scene in SCENE_NOUN:
-        text = SCENE_NOUN[scene].format(w=shown)
-        if shown[:1].isupper() or shown.lower() in {"i"}:
-            return text
-        return text
+    base = shown.split()[-1] if " " in shown else shown
+    third, past, ing = verb_forms(base)
     art = article(shown)
-    template = pick(NOUN_TEMPLATES, shown)
-    text = template.format(w=shown)
-    if text.startswith("The ") or text.startswith("This ") or text.startswith("We ") or text.startswith("Please ") or text.startswith("I ") or text.startswith("She "):
+    if pos.startswith("v"):
+        return pick(VERB_FRAMES, shown).format(w=shown, third=third, past=past, ing=ing)
+    if pos.startswith("adj"):
+        return pick(ADJ_FRAMES, shown).format(w=shown, art=art)
+    if pos.startswith("adv"):
+        return pick(ADV_FRAMES, shown).format(w=shown)
+    if pos.startswith(("prep", "conj", "pron", "det")):
+        return f"You will hear {shown} in everyday speech."
+    if is_person(meaning, zh):
+        text = pick(PERSON_FRAMES, shown).format(w=shown)
+        if text.startswith("A ") and shown[:1].lower() in "aeiou":
+            text = text.replace("A ", "An ", 1)
         return text
-    return f"Look at {art} {shown}."
+    if key in UNCOUNTABLE:
+        return pick(UNCOUNT_FRAMES, shown).format(w=shown)
+    return pick(NOUN_FRAMES, shown).format(w=shown)
 
 
 def simplify_meaning(meaning: str) -> str:
@@ -788,6 +863,9 @@ def simplify_meaning(meaning: str) -> str:
 
 
 def apply_card_fixes(scenes: dict[str, list]) -> dict[str, int]:
+    for word, (sense, sample) in SENSE_FIXES.items():
+        MEANING_FIXES[word] = sense
+        EXAMPLE_FIXES[word] = sample
     curated = load_curated()
     pos_map = load_pos()
     stats = {"meaning": 0, "example": 0, "curated": 0}
@@ -830,7 +908,11 @@ def apply_card_fixes(scenes: dict[str, list]) -> dict[str, int]:
             elif shown in EXAMPLE_FIXES:
                 new_example = EXAMPLE_FIXES[shown]
             elif (not used_curated) and weak_example(new_example, word):
-                new_example = generate_example(word, pos, scene, new_meaning)
+                gloss = row[2] if len(row) > 4 else ""
+                new_example = generate_example(word, pos, scene, new_meaning, gloss)
+
+            if new_meaning.endswith("."):
+                new_meaning = new_meaning[:-1]
 
             if new_meaning != meaning:
                 stats["meaning"] += 1
