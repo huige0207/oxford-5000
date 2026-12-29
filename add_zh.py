@@ -377,7 +377,7 @@ MANUAL = {
     "pretty": "漂亮的",
     "trauma": "创伤",
     "teenager": "青少年",
-    "tear": "眼泪",
+    "tear": "撕开",
     "ago": "以前",
     "past": "过去",
     "bishop": "主教",

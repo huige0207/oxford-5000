@@ -8,6 +8,7 @@ from pathlib import Path
 
 from extra_map import EXTRA
 from further_split import SPLITS
+from ipa_fixes import IPA_FIXES
 from remaining_map import REMAINING
 from split_map import (
     ACTION_MAP,
@@ -293,6 +294,14 @@ def main() -> None:
                 row[2] = gloss
     if missing_zh:
         raise SystemExit("missing Chinese: " + ", ".join(missing_zh[:30]))
+
+    missing_ipa_fix = [word for word in IPA_FIXES if not any(row[0] == word for rows in scenes.values() for row in rows)]
+    if missing_ipa_fix:
+        raise SystemExit("ipa fix missing: " + ", ".join(missing_ipa_fix))
+    for rows in scenes.values():
+        for row in rows:
+            if row[0] in IPA_FIXES:
+                row[1] = IPA_FIXES[row[0]]
 
     for source, groups in SPLITS.items():
         rows = {row[0].lower(): row for row in scenes.get(source, [])}
