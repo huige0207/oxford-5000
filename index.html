@@ -200,7 +200,7 @@
 <body>
   <div class="wrap">
     <h1>牛津 5000</h1>
-    <p class="lead">按场景查词。点「听」读单词，点「会」记下已经会的。打开自测后，先看单词，点一下再显示意思。下次打开会回到上次的场景。</p>
+    <p class="lead">按场景查词。点「听」读单词，点「会」记下已经会的。打开自测后，先看单词，点一下再显示意思。点「今日复习」会先看还不会的词。下次打开会回到上次的场景。</p>
     <div class="search">
       <div class="search-row">
         <input id="q" type="search" placeholder="搜索单词或中文，例如 sleep、睡觉" />
@@ -225,7 +225,18 @@
       "情绪性格": "心情情绪",
       "娱乐休闲": "运动比赛",
       "自然动物": "动物",
+      "出行交通": "出行",
+      "工作职业": "工作场所",
+      "家庭人际": "家庭",
+      "事物与部分": "事物",
+      "过程与变化": "过程",
+      "沟通说话": "说话",
+      "思考判断": "思考",
+      "社会法律": "社会",
+      "安全冲突": "安全",
     };
+    const REVIEW_SCENE = "今日复习";
+    const REVIEW_SIZE = 30;
     const state = {
       scene: localStorage.getItem("oxford5000-scene") || "吃",
       query: "",
@@ -327,6 +338,23 @@
     function renderGroups() {
       const root = document.getElementById("groups");
       root.innerHTML = "";
+      const reviewTitle = document.createElement("div");
+      reviewTitle.className = "group-label";
+      reviewTitle.textContent = "复习";
+      root.appendChild(reviewTitle);
+      const reviewChips = document.createElement("div");
+      reviewChips.className = "chips";
+      const reviewBtn = document.createElement("button");
+      reviewBtn.className = "chip" + (state.scene === REVIEW_SCENE ? " active" : "");
+      reviewBtn.textContent = REVIEW_SCENE;
+      reviewBtn.onclick = () => {
+        state.scene = REVIEW_SCENE;
+        state.revealed.clear();
+        localStorage.setItem("oxford5000-scene", REVIEW_SCENE);
+        render();
+      };
+      reviewChips.appendChild(reviewBtn);
+      root.appendChild(reviewChips);
       Object.entries(DATA.groups).forEach(([label, scenes]) => {
         const title = document.createElement("div");
         title.className = "group-label";
@@ -350,6 +378,67 @@
       });
     }
 
+    function todayKey() {
+      const now = new Date();
+      const month = String(now.getMonth() + 1).padStart(2, "0");
+      const day = String(now.getDate()).padStart(2, "0");
+      return now.getFullYear() + "-" + month + "-" + day;
+    }
+
+    function allCards() {
+      const cards = [];
+      DATA.order.forEach((scene) => {
+        (DATA.scenes[scene] || []).forEach((row) => {
+          cards.push({ scene, row });
+        });
+      });
+      return cards;
+    }
+
+    function findCard(word) {
+      const key = wordKey(word);
+      for (const scene of DATA.order) {
+        const row = (DATA.scenes[scene] || []).find((item) => wordKey(item[0]) === key);
+        if (row) return { scene, row };
+      }
+      return null;
+    }
+
+    function shuffleWithSeed(items, seedText) {
+      const list = items.slice();
+      let seed = 0;
+      for (let i = 0; i < seedText.length; i += 1) seed = (seed * 31 + seedText.charCodeAt(i)) >>> 0;
+      for (let i = list.length - 1; i > 0; i -= 1) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const j = seed % (i + 1);
+        const tmp = list[i];
+        list[i] = list[j];
+        list[j] = tmp;
+      }
+      return list;
+    }
+
+    function loadTodayReview() {
+      const today = todayKey();
+      let savedDate = "";
+      let savedWords = [];
+      try {
+        savedDate = localStorage.getItem("oxford5000-review-date") || "";
+        const raw = JSON.parse(localStorage.getItem("oxford5000-review-words") || "[]");
+        savedWords = Array.isArray(raw) ? raw : [];
+      } catch {
+        savedWords = [];
+      }
+      if (savedDate === today && savedWords.length) {
+        return savedWords.map(findCard).filter(Boolean);
+      }
+      const unknown = allCards().filter((item) => !isKnown(item.row[0]));
+      const picked = shuffleWithSeed(unknown, today).slice(0, REVIEW_SIZE);
+      localStorage.setItem("oxford5000-review-date", today);
+      localStorage.setItem("oxford5000-review-words", JSON.stringify(picked.map((item) => item.row[0])));
+      return picked;
+    }
+
     function currentRows() {
       const q = state.query.trim().toLowerCase();
       const keep = (row) => !state.unknownOnly || !isKnown(row[0]);
@@ -362,6 +451,9 @@
         });
         return hits;
       }
+      if (state.scene === REVIEW_SCENE) {
+        return loadTodayReview().filter((item) => keep(item.row));
+      }
       return (DATA.scenes[state.scene] || [])
         .filter(keep)
         .map((row) => ({ scene: state.scene, row }));
@@ -370,17 +462,24 @@
     function renderList() {
       const rows = currentRows();
       const q = state.query.trim();
-      const sceneRows = DATA.scenes[state.scene] || [];
+      const reviewRows = state.scene === REVIEW_SCENE ? loadTodayReview() : [];
+      const sceneRows = state.scene === REVIEW_SCENE ? reviewRows.map((item) => item.row) : (DATA.scenes[state.scene] || []);
       const unknownCount = sceneRows.filter((row) => !isKnown(row[0])).length;
       document.getElementById("sceneTitle").textContent = q ? "搜索结果" : state.scene;
       document.getElementById("count").textContent = q
         ? rows.length + " 词"
         : rows.length + " 词，不会 " + unknownCount;
       const hint = document.getElementById("sceneHint");
-      hint.textContent = q ? "" : ((DATA.hints && DATA.hints[state.scene]) || "");
+      hint.textContent = q
+        ? ""
+        : state.scene === REVIEW_SCENE
+          ? "今天先复习这些还不会的词。同一天再打开，还是这一组。"
+          : ((DATA.hints && DATA.hints[state.scene]) || "");
       const list = document.getElementById("list");
       if (!rows.length) {
-        list.innerHTML = '<div class="empty">没有找到相关单词</div>';
+        list.innerHTML = state.scene === REVIEW_SCENE && !q
+          ? '<div class="empty">今天没有需要复习的词。先在场景里把不会的词留下来。</div>'
+          : '<div class="empty">没有找到相关单词</div>';
         return;
       }
       list.innerHTML = rows.map(({ scene, row }) => {
@@ -399,7 +498,7 @@
             <p class="meaning">${row[3] || ""}</p>
             <p class="example">${row[4] || ""}</p>
           `}
-          ${q ? `<span class="scene-tag">${scene}</span>` : ""}
+          ${q || state.scene === REVIEW_SCENE ? `<span class="scene-tag">${scene}</span>` : ""}
         </article>`;
       }).join("");
     }
@@ -463,7 +562,7 @@
       .then((data) => {
         DATA = data;
         const saved = SCENE_ALIAS[state.scene] || state.scene;
-        state.scene = data.scenes[saved] ? saved : "吃";
+        state.scene = saved === REVIEW_SCENE || data.scenes[saved] ? saved : "吃";
         localStorage.setItem("oxford5000-scene", state.scene);
         render();
       })

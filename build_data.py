@@ -6,6 +6,7 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from card_fixes import apply_card_fixes
 from extra_map import EXTRA
 from further_split import SPLITS
 from ipa_fixes import IPA_FIXES
@@ -319,19 +320,21 @@ def main() -> None:
             raise SystemExit(f"{source} leftover: {', '.join(leftover)}")
         scenes.pop(source, None)
 
+    card_stats = apply_card_fixes(scenes)
+
     # stable scene order
     daily = ["吃", "喝", "洗漱卫生", "睡与休息", "穿衣外貌", "家与家务", "身体部位", "生病受伤", "健康就医"]
-    life = ["出行交通", "购物金钱", "工作职业", "学习教育", "家庭人际", "心情情绪", "性格态度", "时间天气", "运动比赛", "影视音乐", "艺术爱好", "城市公共"]
+    life = ["出行", "交通工具", "购物金钱", "工作场所", "职业身份", "学习教育", "家庭", "人际关系", "心情情绪", "性格态度", "时间天气", "运动比赛", "影视音乐", "艺术爱好", "城市公共"]
     people_places = ["人物角色", "日常物品"]
     abstract = [
-        "事物与部分", "过程与变化", "因果与结果", "信息与文本", "组织与制度",
+        "事物", "部分组成", "过程", "变化", "因果与结果", "信息与文本", "组织与制度",
         "价值与品质", "问题与困难", "机会与选择", "时空与位置", "数量程度",
         "经济与交易", "文化宗教艺术", "政治与权力", "心理与感受", "其他概念",
     ]
     grammar = GRAMMAR_ORDER
     actions = ACTION_ORDER
     descriptions = DESCRIPTION_ORDER
-    cross = ["沟通说话", "思考判断", "社会法律", "科技网络", "动物", "自然地理", "物质环境", "安全冲突"]
+    cross = ["说话", "交流", "思考", "判断", "社会", "法律", "科技网络", "动物", "自然地理", "物质环境", "安全", "冲突"]
     order = daily + life + people_places + abstract + grammar + actions + descriptions + cross
 
     # keep any unexpected scene
@@ -364,11 +367,14 @@ def main() -> None:
             "身体部位": "头、手、脚、内脏",
             "生病受伤": "生病、疼痛、受伤、疫情",
             "健康就医": "看病、吃药、手术、锻炼",
-            "出行交通": "走路、开车、旅行",
+            "出行": "出发、到达、路线、旅行",
+            "交通工具": "车、船、飞机、道路",
             "购物金钱": "买卖、价格、银行",
-            "工作职业": "上班、职业、公司",
+            "工作场所": "上班、公司、任务、会议",
+            "职业身份": "职业、职务、工作人员",
             "学习教育": "学校、读书、考试",
-            "家庭人际": "家人、朋友、称呼",
+            "家庭": "家人、亲属、婚育",
+            "人际关系": "朋友、往来、称呼",
             "心情情绪": "高兴、难过、害怕、生气",
             "性格态度": "性格、态度、待人方式",
             "时间天气": "钟点、日期、天气",
@@ -378,8 +384,10 @@ def main() -> None:
             "城市公共": "城市、公共场所",
             "人物角色": "身份、职业称呼、人物类型",
             "日常物品": "常见物件和工具",
-            "事物与部分": "东西、部分、种类、组成",
-            "过程与变化": "过程、发展、变化、完成",
+            "事物": "东西、种类、样品、实体",
+            "部分组成": "部分、组成、形状、位置",
+            "过程": "步骤、制作、处理、执行",
+            "变化": "发展、增减、转变、完成",
             "因果与结果": "原因、结果、目的、影响",
             "信息与文本": "信息、文章、记录、符号",
             "组织与制度": "机构、系统、规则、惯例",
@@ -434,14 +442,18 @@ def main() -> None:
             "科技产业": "科学、工业、商业、技术",
             "状态条件": "开关、空满、准备、失踪",
             "相同不同": "相同、不同、混合、单独",
-            "沟通说话": "说、问、解释、通知",
-            "思考判断": "想、信、决定、分析",
-            "社会法律": "法律、政治、犯罪",
+            "说话": "说、问、喊、语言",
+            "交流": "讨论、通知、说服、回应",
+            "思考": "想、记、理解、意识",
+            "判断": "决定、比较、分析、推断",
+            "社会": "社会、政治、公民、改革",
+            "法律": "法律、法院、犯罪、审判",
             "科技网络": "电脑、网络、软件",
             "动物": "常见动物和身体特征",
             "自然地理": "山水、植物、天气以外的自然",
             "物质环境": "材料、元素、能量",
-            "安全冲突": "危险、战争、救援",
+            "安全": "危险、事故、保护、救援",
+            "冲突": "战争、攻击、武器、对抗",
         },
         "scenes": {name: scenes[name] for name in order if scenes.get(name)},
     }
@@ -452,6 +464,7 @@ def main() -> None:
     OUT.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("total", total)
     print("moved", moved, "explicit-split", split, "fallback", len(leftover))
+    print("card fixes", card_stats)
     print("scenes", len(payload["order"]))
     for name in payload["order"]:
         print(f"{name}\t{payload['counts'][name]}")
