@@ -707,6 +707,16 @@ def load_curated() -> dict[str, tuple[str, str]]:
     return merged
 
 
+def load_rewrites() -> dict[str, tuple[str, str, str]]:
+    if str(AGENT_TOOLS) not in sys.path:
+        sys.path.insert(0, str(AGENT_TOOLS))
+    try:
+        from card_rewrites import REWRITES
+    except ImportError:
+        return {}
+    return REWRITES
+
+
 def load_pos() -> dict[str, str]:
     if not POS_SRC.exists():
         return {}
@@ -867,8 +877,9 @@ def apply_card_fixes(scenes: dict[str, list]) -> dict[str, int]:
         MEANING_FIXES[word] = sense
         EXAMPLE_FIXES[word] = sample
     curated = load_curated()
+    rewrites = load_rewrites()
     pos_map = load_pos()
-    stats = {"meaning": 0, "example": 0, "curated": 0}
+    stats = {"meaning": 0, "example": 0, "curated": 0, "rewrite": 0}
 
     for scene, rows in scenes.items():
         for row in rows:
@@ -907,9 +918,14 @@ def apply_card_fixes(scenes: dict[str, list]) -> dict[str, int]:
                 new_example = EXAMPLE_FIXES[word]
             elif shown in EXAMPLE_FIXES:
                 new_example = EXAMPLE_FIXES[shown]
-            elif (not used_curated) and weak_example(new_example, word):
+            elif (not used_curated) and weak_example(new_example, word) and not new_example:
                 gloss = row[2] if len(row) > 4 else ""
                 new_example = generate_example(word, pos, scene, new_meaning, gloss)
+
+            rewrite = rewrites.get(word) or rewrites.get(shown) or rewrites.get(word.lower())
+            if rewrite:
+                new_meaning, new_example = rewrite[0], rewrite[1]
+                stats["rewrite"] += 1
 
             if new_meaning.endswith("."):
                 new_meaning = new_meaning[:-1]

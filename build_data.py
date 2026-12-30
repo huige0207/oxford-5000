@@ -7,7 +7,7 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from card_fixes import apply_card_fixes
+from card_fixes import apply_card_fixes, load_rewrites
 from extra_map import EXTRA
 from further_split import SPLITS
 from ipa_fixes import IPA_FIXES
@@ -54,12 +54,14 @@ POS_OVERRIDES = {
 def attach_pos(scenes: dict[str, list]) -> None:
     data = json.loads(POS_SRC.read_text(encoding="utf-8"))
     pos_map = {item["word"].lower(): item.get("pos", "") for item in data.get("items", [])}
+    rewrites = load_rewrites()
     missing = []
     for rows in scenes.values():
         for row in rows:
             shown = re.sub(r"\d+$", "", row[0]).lower()
             raw = pos_map.get(row[0].lower()) or pos_map.get(shown) or ""
-            label = POS_OVERRIDES.get(shown) or POS_LABELS.get(raw, "")
+            rewrite = rewrites.get(row[0]) or rewrites.get(shown) or rewrites.get(row[0].lower())
+            label = (rewrite[2] if rewrite else "") or POS_OVERRIDES.get(shown) or POS_LABELS.get(raw, "")
             if not label:
                 missing.append(row[0])
                 continue
